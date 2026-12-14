@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "foosball-arena",
+  "compatibility_date": "2026-12-08",
+  // Only static files: the built viewer and the published part of one league.
+  "assets": { "directory": "./dist" },
+  "routes": [{ "pattern": "foosball.marcovelan.dev", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false
+}

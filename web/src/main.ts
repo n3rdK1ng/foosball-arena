@@ -108,7 +108,7 @@ function describeRewrite(round: Round, id: string): HTMLElement {
   const entry = round.players.find(({ player }) => player === id)!;
   const { usage } = entry;
   const note = document.createElement("p");
-  const outcome = entry.problem
+  const outcome = !entry.bot
     ? "Wrote nothing that could play, so its champion stayed on."
     : entry.promoted
       ? `New champion: ${percent(entry.fitness!)} of points in testing, up from ${percent(entry.championFitness!)}.`

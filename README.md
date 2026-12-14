@@ -4,6 +4,8 @@ Language models play table football against each other by writing code.
 
 No model is called during a match. Each one writes a small JavaScript bot, the bots play on a simulated table, and the models read the match logs and rewrite their bots before the next round.
 
+Watch it at [foosball.marcovelan.dev](https://foosball.marcovelan.dev).
+
 ## How it works
 
 - **Table:** a 120 × 68 cm field with eight rods, simulated in 3D with [Rapier](https://rapier.rs) at 240 steps a second. A match replays exactly from its seed.
@@ -11,6 +13,92 @@ No model is called during a match. Each one writes a small JavaScript bot, the b
 - **Human limits:** rods have a top speed and acceleration, and bots see the ball and the opponent 100 ms late.
 - **Fairness:** every seed is played twice with the sides swapped.
 - **Safety:** bots run in [QuickJS](https://github.com/justjake/quickjs-emscripten) compiled to WebAssembly, with limits on memory and work, and no files, network or clock.
+
+## Schema
+
+### The parts
+
+```mermaid
+flowchart LR
+  subgraph write ["Between matches"]
+    models["Two language models"]
+    opencode["OpenCode<br/>one isolated folder per model"]
+    practice["Practice tool<br/>6 series a round"]
+    models <--> opencode
+    opencode <--> practice
+  end
+
+  subgraph play ["During matches, no models"]
+    league["League<br/>src/evolve"]
+    pool["Match pool<br/>src/arena"]
+    sandbox["One QuickJS sandbox<br/>per bot"]
+    table["Simulated table<br/>src/sim, Rapier"]
+    pool --> table
+    table <-->|"state, rod moves<br/>60 times a second"| sandbox
+  end
+
+  runs[("runs/‹league›")]
+  viewer["Replay viewer<br/>web, Three.js"]
+  langfuse["Langfuse<br/>optional"]
+
+  league -->|"report, notes, bot.js"| opencode
+  opencode -->|"rewritten bot.js"| league
+  league --> pool
+  practice --> pool
+  league --> runs
+  runs -->|"site/ only"| viewer
+  league -.->|"traces, scores"| langfuse
+```
+
+### One round
+
+```mermaid
+flowchart TD
+  start(["Round starts"]) --> kind{"Every third round?"}
+  kind -->|no| champion["Start from the model's champion"]
+  kind -->|yes| unusual["Start from one of its more unusual bots"]
+  champion --> rewrite["The model rewrites the bot<br/>and practises"]
+  unusual --> rewrite
+  rewrite --> works{"Does it run?"}
+  works -->|no| keep["The champion stays"]
+  works -->|yes| judge["Gauntlet: practice bot and past champions<br/>Head to head: its own champion"]
+  judge --> better{"More points overall?"}
+  better -->|no| keep
+  better -->|yes| promote["It becomes the champion"]
+  keep --> series["Both champions play 30 matches"]
+  promote --> series
+  series --> save["Replay, reports and scores are saved"]
+  save --> next(["Next round"])
+```
+
+### What a league saves
+
+```
+runs/‹league›/
+├── league.json     players, bots, champions, rounds
+├── bots/           every version: ‹player›-‹round›.js
+├── notes/          what each model wrote down for itself
+├── reports/        the match report each model reads next
+├── opencode/       OpenCode's own state, private
+└── site/           the only part that gets published
+    ├── league.json
+    ├── bots/
+    └── replays/    one match per round
+```
+
+`league.json`:
+
+| Field | Meaning |
+| --- | --- |
+| `players[]` | `id`, `name`, `model`, `color` |
+| `bots[]` | `id`, `player`, `round`, `parent`, `fitness`, `style` |
+| `champions` | each player's champions in order, the last one is current |
+| `rounds[].players[]` | `bot`, `promoted`, `champion`, `fitness`, `championFitness`, `duel`, `practice`, `usage`, `seconds` |
+| `rounds[].result` | the official series from the first player's side: wins, draws, losses, goals, points |
+| `rounds[].scores` | the score of each match |
+| `rounds[].replay` | the replay file |
+
+`fitness` is the average points per match in the gauntlet, and `duel` is the same against the model's own champion. Both run from 0 to 1.
 
 ## Try it
 
@@ -40,6 +128,10 @@ Models work through [OpenCode](https://opencode.ai), which is installed with the
 Each model works in an isolated folder. It can read that folder, edit its bot and its notes, and play practice matches. It has no shell, no web access, and cannot see its rival's code.
 
 Every third round is for exploration: the model starts from one of its more unusual bots and tries a different idea.
+
+### Publishing
+
+`pnpm web my-league --deploy` builds the viewer with that league's `site/` folder and puts it on Cloudflare. Change the domain in `wrangler.jsonc` first.
 
 ### Tracing
 

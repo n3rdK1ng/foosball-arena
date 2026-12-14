@@ -5,3 +5,4 @@ runs
 !.env.example
 .DS_Store
 web/public/data
+.wrangler/

@@ -166,9 +166,10 @@ export class League {
   }
 
   private async save(): Promise<void> {
-    const json = JSON.stringify(this.state, null, 1);
-    await writeFile(join(this.dir, "league.json"), json);
-    await writeFile(join(this.dir, "site/league.json"), json);
+    await writeFile(join(this.dir, "league.json"), JSON.stringify(this.state, null, 1));
+    // Problems can quote errors from this machine, so they are left out of the public copy.
+    const hide = (key: string, value: unknown) => (key === "problem" ? undefined : value);
+    await writeFile(join(this.dir, "site/league.json"), JSON.stringify(this.state, hide, 1));
   }
 
   private source = (id: string): Promise<string> => readBot(join(this.dir, "bots", `${id}.js`));

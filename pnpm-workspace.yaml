@@ -1,2 +1,6 @@
 onlyBuiltDependencies:
   - opencode-ai
+ignoredBuiltDependencies:
+  - esbuild
+  - workerd
+  - sharp
