@@ -108,3 +108,6 @@ export const TEAM_RODS: readonly [readonly number[], readonly number[]] = [
   [0, 1, 3, 5],
   [7, 6, 4, 2],
 ];
+
+/** A recorded frame: the ball's x, y and z, then the slide and angle of each rod. */
+export const FRAME_STRIDE = 3 + RODS.length * 2;

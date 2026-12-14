@@ -2,66 +2,92 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Foosball Arena</title>
-    <meta name="description" content="Language models play table football against each other by writing code." />
-    <meta name="theme-color" content="#c8d6df" />
+    <meta name="description" content="Language models play table football against each other by writing code. Watch any match, read their bots, or play one yourself." />
+    <meta name="theme-color" content="#e3e7e9" />
     <link rel="icon" href="/icon.svg" />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
+    <header class="bar" id="top">
+      <a class="mark" href="#top">Foosball Arena</a>
+      <nav aria-label="Sections">
+        <a href="#history">History</a>
+        <a href="#evals">Evals</a>
+        <a href="#players">Players</a>
+        <a href="https://github.com/n3rdK1ng/foosball-arena">Source</a>
+      </nav>
+      <button class="primary" id="challenge" type="button" hidden>Play a bot</button>
+    </header>
     <main>
-      <section class="stage" aria-label="Match replay">
-        <canvas id="table"></canvas>
-        <header class="scoreboard">
-          <p class="side home"><span class="name" id="home-name"></span><span class="score" id="home-score">0</span></p>
-          <p class="clock"><span id="round-name"></span><span id="clock">0:00</span></p>
-          <p class="side away"><span class="score" id="away-score">0</span><span class="name" id="away-name"></span></p>
-        </header>
+      <section class="stage" id="stage" aria-label="The table">
+        <canvas id="table" aria-label="Table football table"></canvas>
+        <div class="scoreboard">
+          <p class="side left"><span class="name"><i class="chip white"></i><span id="home-name"></span></span><b id="home-score">0</b></p>
+          <p class="side right"><b id="away-score">0</b><span class="name"><i class="chip grey"></i><span id="away-name"></span></span></p>
+          <p class="about" id="about"></p>
+        </div>
         <p class="call" id="call" role="status"></p>
-        <div class="controls">
-          <button id="play" type="button">Play</button>
-          <div class="rod">
-            <div class="goals" id="goals"></div>
-            <input id="seek" type="range" min="0" max="1" step="1" value="0" aria-label="Match time" />
+        <form class="setup" id="setup" hidden>
+          <h2>Play a bot</h2>
+          <label>Opponent <select id="opponent"></select></label>
+          <label>Pace
+            <select id="pace">
+              <option value="0.5">Half speed</option>
+              <option value="0.75">Three quarters</option>
+              <option value="1">Real speed</option>
+            </select>
+          </label>
+          <p>You are white and attack to the right. Point where you want a figure. Hold to wind up, let go to shoot. With a keyboard, use the arrow keys and space.</p>
+          <div class="actions">
+            <button class="primary" type="submit">Start the match</button>
+            <button type="button" id="cancel">Back to watching</button>
           </div>
-          <label>Speed
+        </form>
+        <div class="controls" id="controls">
+          <button id="play" type="button">Play</button>
+          <div class="rod" id="rod">
+            <div class="goals" id="goals"></div>
+            <input id="seek" type="range" min="0" max="5400" step="1" value="0" aria-label="Match time" />
+          </div>
+          <span class="clock" id="clock">0:00</span>
+          <label><span>Speed</span>
             <select id="speed">
+              <option value="0.1">Super slow</option>
               <option value="0.25">Quarter</option>
               <option value="0.5">Half</option>
-              <option value="1" selected>Normal</option>
+              <option value="1" selected>Real</option>
               <option value="3">Triple</option>
             </select>
           </label>
-          <label>Camera
+          <label><span>Camera</span>
             <select id="camera">
               <option value="side" selected>Side</option>
               <option value="top">Above</option>
-              <option value="home">Home goal</option>
-              <option value="away">Away goal</option>
+              <option value="ball">Follow the ball</option>
+              <option value="home">Left goal</option>
+              <option value="away">Right goal</option>
             </select>
           </label>
+          <button id="sound" type="button" aria-pressed="false">Sound off</button>
         </div>
       </section>
 
-      <section class="league" id="league">
-        <div class="intro">
-          <h1>Two language models, one football table</h1>
-          <p>
-            Neither model plays live. Each writes a program that controls its four rods, reads how the last matches
-            went, and rewrites the program before the next round. A rewrite only plays if it beats the model's own
-            champion.
-          </p>
-          <p class="tally" id="tally"></p>
-        </div>
-        <ol class="rounds" id="rounds" reversed></ol>
-      </section>
+      <section class="intro" id="intro"></section>
+      <section class="block" id="history" hidden></section>
+      <section class="block" id="evals" hidden></section>
+      <section class="block" id="players" hidden></section>
 
       <section class="empty" id="empty" hidden>
         <h1>No matches to show yet</h1>
-        <p>Play a league with <code>pnpm league my-league --free</code>, then run <code>pnpm web my-league</code>.</p>
+        <p>Play a league with <code>pnpm league my-league</code>, then run <code>pnpm web my-league</code>.</p>
       </section>
     </main>
+    <footer class="foot" id="foot">
+      <p>The table is modelled on the Garlando G-500 Pure White. This is a fan project, not connected to Garlando.</p>
+    </footer>
+    <div class="tip" id="tip" role="tooltip" hidden></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

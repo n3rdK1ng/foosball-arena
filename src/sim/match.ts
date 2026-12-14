@@ -4,6 +4,7 @@ import {
   CONTROL_HZ,
   FIELD,
   FOOT_REACH,
+  FRAME_STRIDE,
   REACTION_TICKS,
   RODS,
   SUBSTEPS,
@@ -66,7 +67,6 @@ export interface Frames {
   stride: number;
   data: Int16Array;
 }
-export const FRAME_STRIDE = 3 + RODS.length * 2;
 export const encodeFrame = ({ ball, rods }: TableWorld): number[] =>
   [ball.x, ball.y, ball.z, ...rods.flatMap(({ z, angle }) => [z, angle])].map((v) => Math.round(v * 1000));
 
