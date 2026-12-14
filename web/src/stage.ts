@@ -3,7 +3,7 @@ import type { LiveMatch } from "../../src/sim/match.ts";
 import { CM_PER_UNIT, CONTROL_HZ } from "../../src/sim/table.ts";
 import { clock, loadBot, type League, type PublicRound, type Side } from "./data.ts";
 import { $, calm, el } from "./dom.ts";
-import { Human } from "./human.ts";
+import { Human, slowHands } from "./human.ts";
 import { POSE_LENGTH, Replay } from "./replay.ts";
 import { TableScene, type View } from "./scene.ts";
 import { goalSound, listen, toggleSound } from "./sound.ts";
@@ -213,7 +213,7 @@ export class Stage {
     if (request !== this.request) return bot.dispose();
     const human = new Human();
     this.scene.swap(false);
-    this.mode = { kind: "playing", match: startMatch([human, bot], { seed, goalLimit: 10 }), bot, human, owed: 0, names: ["You", name] };
+    this.mode = { kind: "playing", match: startMatch([human, slowHands(bot, Number($<HTMLSelectElement>("hands").value))], { seed, goalLimit: 10 }), bot, human, owed: 0, names: ["You", name] };
     this.scene.orbiting = false;
     $("challenge").textContent = "Stop playing";
     $("controls").hidden = true;

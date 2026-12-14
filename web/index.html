@@ -32,6 +32,13 @@
         <form class="setup" id="setup" hidden>
           <h2>Play a bot</h2>
           <label>Opponent <select id="opponent"></select></label>
+          <label>Its hands
+            <select id="hands">
+              <option value="0.2">Slow, for a fair match</option>
+              <option value="0.4">Quick</option>
+              <option value="1">As fast as in the league</option>
+            </select>
+          </label>
           <label>Pace
             <select id="pace">
               <option value="0.5">Half speed</option>
@@ -39,7 +46,7 @@
               <option value="1">Real speed</option>
             </select>
           </label>
-          <p>You are white and attack to the right. Point where you want a figure. Hold to wind up, let go to shoot. With a keyboard, use the arrow keys and space.</p>
+          <p>You are white and shoot at the grey goal. Point where you want a figure. Hold to wind up, let go to shoot. With a keyboard, use the arrow keys and space.</p>
           <div class="actions">
             <button class="primary" type="submit">Start the match</button>
             <button type="button" id="cancel">Back to watching</button>
