@@ -64,6 +64,8 @@ test("bots see the ball 100 ms late", () => {
 
 test("a ball nobody plays is served again", () => {
   const { events, stats } = playMatch([still, still], { seed: 2, seconds: 40 });
-  expect(events.some((e) => e.type === "restart")).toBe(true);
+  const restarts = events.filter((e) => e.type === "restart");
+  expect(restarts.length).toBeGreaterThan(2);
+  expect(restarts.some(({ holder }) => holder !== null)).toBe(true);
   expect(stats[0].faults).toBe(0);
 });

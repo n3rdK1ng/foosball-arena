@@ -20,8 +20,18 @@ export interface SeriesResult {
   losses: number;
   goalsFor: number;
   goalsAgainst: number;
-  /** Win = 1, draw = 0.5, as a fraction of matches played. */
+  /** Average points per match, see matchPoints. */
   points: number;
+  pointsAgainst: number;
+}
+
+/**
+ * A win is 1 point and a draw with goals a third, as in football. A goalless draw
+ * is worth nothing to either side: otherwise bots learn to sit back and never attack.
+ */
+export function matchPoints(mine: number, theirs: number): number {
+  if (mine !== theirs) return mine > theirs ? 1 : 0;
+  return mine > 0 ? 1 / 3 : 0;
 }
 
 /** Each seed is played twice with sides swapped, so neither bot gains from the serve. */
@@ -33,16 +43,17 @@ export const seriesJobs = (a: string, b: string, seeds: readonly number[]): Matc
 
 /** Summarises reports in seriesJobs order from the first bot's point of view. */
 export function summarise(reports: readonly Pick<MatchReport, "score">[]): SeriesResult {
-  const total: SeriesResult = { played: 0, wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0, points: 0 };
+  const total: SeriesResult = { played: 0, wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0, points: 0, pointsAgainst: 0 };
   reports.forEach(({ score }, i) => {
     const [mine, theirs] = i % 2 === 0 ? score : [score[1], score[0]];
     total.played++;
     total.goalsFor += mine;
     total.goalsAgainst += theirs;
+    total.points += matchPoints(mine, theirs) / reports.length;
+    total.pointsAgainst += matchPoints(theirs, mine) / reports.length;
     if (mine > theirs) total.wins++;
     else if (mine < theirs) total.losses++;
     else total.draws++;
   });
-  total.points = total.played ? (total.wins + total.draws / 2) / total.played : 0;
   return total;
 }

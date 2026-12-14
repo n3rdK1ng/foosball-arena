@@ -7,15 +7,17 @@ const pool = new MatchPool({ size: 2 });
 afterAll(() => pool.close());
 
 test("a series is scored from the first bot's side", () => {
-  const scores: [number, number][] = [[3, 1], [2, 4], [0, 0], [5, 2]];
+  const scores: [number, number][] = [[3, 1], [2, 4], [0, 0], [5, 2], [2, 2]];
   expect(summarise(scores.map((score) => ({ score })))).toEqual({
-    played: 4,
+    played: 5,
     wins: 2,
-    draws: 1,
+    draws: 2,
     losses: 1,
-    goalsFor: 9,
-    goalsAgainst: 8,
-    points: 0.625,
+    goalsFor: 11,
+    goalsAgainst: 10,
+    // A goalless draw earns nothing, a draw with goals a third of a point.
+    points: expect.closeTo((2 + 1 / 3) / 5),
+    pointsAgainst: expect.closeTo((1 + 1 / 3) / 5),
   });
 });
 

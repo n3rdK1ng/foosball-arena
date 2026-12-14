@@ -1,3 +1,4 @@
+import { HOLD_SECONDS, STUCK_SECONDS } from "../sim/match.ts";
 import { TABLE_FOR_BOTS as T } from "../sim/observe.ts";
 
 const rods = T.rods
@@ -69,6 +70,7 @@ ${rods}
 ## Rules
 
 - A match lasts 90 seconds or until someone scores 10. Every match is played on both sides of the table.
-- The ball is served again from the centre if it stays within 3 cm for 4 seconds, or if one line keeps it for 10 seconds (goalie and defence count as one line).
-- What counts is points over many matches: a win is 1, a draw 0.5. A rewritten bot replaces your current champion only if it does better.
+- A line that has the ball within reach must play it. If it keeps the ball for ${HOLD_SECONDS} seconds (goalie and defence count as one line), or the ball stays within 3 cm for ${STUCK_SECONDS} seconds, that team loses it: the ball is served from the centre towards THEIR OWN goal.
+- What counts is average points over many matches: a win is 1, a draw with goals 0.33, and a goalless draw 0 for both. You cannot get anywhere without scoring.
+- A rewritten bot replaces your current champion only if it earns more points.
 `;

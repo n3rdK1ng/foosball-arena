@@ -30,7 +30,15 @@ export type ShotResult = "goal" | "saved" | "blocked" | "missed";
 export type MatchEvent =
   | { type: "goal"; t: number; team: Team; by: Team | null; role: Role | null; ownGoal: boolean; trace: Snapshot[] }
   | { type: "shot"; t: number; team: Team; role: Role; speed: number; onTarget: boolean; result: ShotResult }
-  | { type: "restart"; t: number; reason: "stuck" | "held too long" | "ball lost"; x: number; z: number };
+  | {
+      type: "restart";
+      t: number;
+      reason: "stuck" | "held too long" | "ball lost";
+      /** The line that had the ball in reach. It loses the ball. */
+      holder: { team: Team; role: Role } | null;
+      x: number;
+      z: number;
+    };
 
 export interface TeamStats {
   /** Fraction of the match in which this team touched the ball last. */
@@ -60,9 +68,11 @@ export interface Frames {
 }
 export const FRAME_STRIDE = 3 + RODS.length * 2;
 
-const STUCK_SECONDS = 4;
+export const STUCK_SECONDS = 3;
 const STUCK_DISTANCE = 0.3;
-const HOLD_SECONDS = 10;
+export const HOLD_SECONDS = 5;
+/** How fast a lost ball is served towards the goal of the team that held it too long. */
+const PENALTY_SPEED = 10;
 const SHOT_SPEED = 15;
 const TRACE_SECONDS = 1.5;
 /** A shot that goes in off a defender within this time still belongs to the shooter. */
@@ -106,8 +116,9 @@ export function playMatch(controllers: readonly [Controller, Controller], option
     if (shot) shot.result = result;
     shot = undefined;
   };
-  const serve = () => {
-    world.placeBall(0, (rng() - 0.5) * 4, (rng() - 0.5) * 4, (rng() - 0.5) * 10);
+  const serve = (against?: Team) => {
+    const drift = against === undefined ? (rng() - 0.5) * 4 : against === 0 ? -PENALTY_SPEED : PENALTY_SPEED;
+    world.placeBall(0, (rng() - 0.5) * 4, drift, (rng() - 0.5) * 10);
     lastTouch = undefined;
     pendingShot = undefined;
     const { x, z } = world.ball;
@@ -117,8 +128,10 @@ export function playMatch(controllers: readonly [Controller, Controller], option
   const restart = (reason: Extract<MatchEvent, { type: "restart" }>["reason"]) => {
     const { x, z } = world.ball;
     settleShot("missed");
-    events.push({ type: "restart", t: now(), reason, x, z });
-    serve();
+    const line = reason === "ball lost" ? undefined : RODS[holderAt(x) ?? -1];
+    const holder = line ? { team: line.team, role: line.role } : null;
+    events.push({ type: "restart", t: now(), reason, holder, x, z });
+    serve(holder?.team);
   };
   const onTouch = (rodIndex: number) => {
     const { team, role } = RODS[rodIndex]!;

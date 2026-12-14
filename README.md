@@ -63,4 +63,5 @@ See [`bots/`](bots) for examples.
 ## Rules
 
 - A match lasts 90 seconds or until a team scores 10.
-- The ball is served again from the centre if it stops for 4 seconds, or if one line holds it for 10. The goalie and defence count as one line.
+- A line that has the ball in reach must play it. If it holds the ball for 5 seconds, or the ball stops for 3, that team loses it: the next serve goes towards its own goal. The goalie and defence count as one line.
+- A win is worth 1 point and a draw with goals a third. A goalless draw is worth nothing, so sitting back does not pay.

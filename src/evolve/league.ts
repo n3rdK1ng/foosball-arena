@@ -76,7 +76,7 @@ export interface LeagueOptions {
   officialSeeds: number;
 }
 
-const DEFAULTS: LeagueOptions = { practiceCalls: 6, timeoutMs: 25 * 60_000, stallMs: 6 * 60_000, judgeSeeds: 6, officialSeeds: 15 };
+const DEFAULTS: LeagueOptions = { practiceCalls: 6, timeoutMs: 25 * 60_000, stallMs: 6 * 60_000, judgeSeeds: 10, officialSeeds: 15 };
 const EXPLORE_EVERY = 3;
 const MAX_FAULT_SHARE = 0.1;
 
@@ -299,16 +299,16 @@ export class League {
     ]);
     const fitness = summarise(mine).points;
     const championFitness = summarise(theirs).points;
-    const duelPoints = summarise(duel).points;
+    const { points: duelPoints, pointsAgainst: championDuelPoints } = summarise(duel);
     // It must do better overall: against past champions of both sides and head to head.
-    const promoted = fitness - championFitness + (duelPoints - 0.5) > 0;
+    const promoted = fitness - championFitness + (duelPoints - championDuelPoints) > 0;
     const id = `${player.id}-${round}`;
     const style = styleOf(mine.map((report, i) => ({ report, team: (i % 2) as Team })));
     await this.saveBot(id, rewrite.bot);
     this.state.bots.push({ id, player: player.id, round, parent: parent.id, fitness, style });
     console.log(
       `  ${player.name}: ${percent(fitness)} against the gauntlet (champion ${percent(championFitness)}), ` +
-        `${percent(duelPoints)} head to head → ${promoted ? "NEW CHAMPION" : "not promoted"}`,
+        `${percent(duelPoints)} to ${percent(championDuelPoints)} head to head → ${promoted ? "NEW CHAMPION" : "not promoted"}`,
     );
     if (trace) await this.langfuse?.score(trace, { fitness, duel: duelPoints, promoted });
     return { ...outcome, bot: id, fitness, championFitness, duel: duelPoints, promoted };

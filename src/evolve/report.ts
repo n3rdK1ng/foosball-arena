@@ -75,8 +75,25 @@ export function describeMatches(
     `Your goals came from: ${tally((g) => g.goal.team === g.team)}`,
     `Goals against you came from: ${tally((g) => g.goal.team !== g.team)}`,
   );
-  const restarts = matches.flatMap(({ report }) => report.events.filter((event) => event.type === "restart"));
-  if (restarts.length) lines.push(`Serves after a stuck or held ball: ${(restarts.length / n).toFixed(1)} per match`);
+  const restarts = matches.flatMap(({ report, team }) =>
+    report.events.flatMap((event) => (event.type === "restart" ? [{ restart: event, team }] : [])),
+  );
+  if (restarts.length) {
+    const holders = new Map<string, number>();
+    for (const { restart, team } of restarts) {
+      const { holder } = restart;
+      const key = holder ? `${holder.team === team ? "YOUR" : "their"} ${holder.role}` : "nobody (out of reach)";
+      holders.set(key, (holders.get(key) ?? 0) + 1);
+    }
+    const ranked = [...holders].sort((x, y) => y[1] - x[1]).map(([key, count]) => `${key} ${(count / n).toFixed(1)}`);
+    const example = restarts.find(({ restart, team }) => restart.holder?.team === team);
+    lines.push(
+      `Balls lost by holding on or getting stuck, per match: ${ranked.join(", ")}`,
+      ...(example
+        ? [`  e.g. yours at x,y = ${cm((example.team === 0 ? 1 : -1) * example.restart.x)},${cm((example.team === 0 ? 1 : -1) * example.restart.z)}`]
+        : []),
+    );
+  }
   const faults = sum(matches.map(({ report, team }) => report.stats[team].faults));
   if (faults) {
     const errors = new Set(matches.flatMap(({ report, team }) => report.errors[team]));
