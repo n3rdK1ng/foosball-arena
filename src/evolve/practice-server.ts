@@ -5,7 +5,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { appendFile, readFile } from "node:fs/promises";
 import { z } from "zod";
 import { MatchPool } from "../arena/pool.ts";
-import { readBot } from "../arena/sandbox.ts";
+import { readBot } from "../arena/read-bot.ts";
 import { seriesJobs, summarise } from "../arena/series.ts";
 import type { Team } from "../sim/table.ts";
 import { describeMatches } from "./report.ts";

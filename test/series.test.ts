@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from "vitest";
 import { MatchPool } from "../src/arena/pool.ts";
-import { readBot } from "../src/arena/sandbox.ts";
+import { readBot } from "../src/arena/read-bot.ts";
 import { seriesJobs, summarise } from "../src/arena/series.ts";
 
 const pool = new MatchPool({ size: 2 });

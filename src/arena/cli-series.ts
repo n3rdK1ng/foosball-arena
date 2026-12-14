@@ -1,6 +1,6 @@
 // Usage: pnpm series bots/regular.js bots/rookie.js [seeds]
 import { MatchPool } from "./pool.ts";
-import { readBot } from "./sandbox.ts";
+import { readBot } from "./read-bot.ts";
 import { seriesJobs, summarise } from "./series.ts";
 
 const [a, b, count = "10"] = process.argv.slice(2);

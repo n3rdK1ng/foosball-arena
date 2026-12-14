@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { totalUsage, type Rewrite, type Usage } from "./opencode.ts";
+import { totalUsage, type Rewrite, type Usage } from "./rewrite.ts";
 
 // Sends traces as plain OpenTelemetry JSON, so no SDK is needed. Tracing must
 // never stop a league: problems are reported once and otherwise ignored.

@@ -5,12 +5,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, expect, test } from "vitest";
 import { MatchPool } from "../src/arena/pool.ts";
-import { readBot } from "../src/arena/sandbox.ts";
+import { readBot } from "../src/arena/read-bot.ts";
 import { seriesJobs } from "../src/arena/series.ts";
 import { GUIDE } from "../src/evolve/guide.ts";
 import { Langfuse } from "../src/evolve/langfuse.ts";
 import { League, styleOf, type Player } from "../src/evolve/league.ts";
-import { parseSteps, totalUsage, type Rewrite } from "../src/evolve/opencode.ts";
+import { parseSteps } from "../src/evolve/opencode.ts";
+import { totalUsage, type Rewrite } from "../src/evolve/rewrite.ts";
 import { describeMatches } from "../src/evolve/report.ts";
 import type { Team } from "../src/sim/table.ts";
 
@@ -104,7 +105,7 @@ test("tracing is off until it is configured", () => {
 
 test("a league reopens with the same players and refuses others", async () => {
   const dir = await mkdtemp(join(tmpdir(), "league-test-"));
-  const player = (id: string, model = "free"): Player => ({ id, name: id, model, color: "#000" });
+  const player = (id: string, model = "free"): Player => ({ id, name: id, model });
   const first = await League.open(dir, [player("a"), player("b")], pool);
   expect(first.state.champions).toEqual({ a: ["a-0"], b: ["b-0"] });
   const reopened = await League.open(dir, [player("a", "paid"), player("b")], pool);

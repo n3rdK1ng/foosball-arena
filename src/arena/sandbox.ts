@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import { DefaultIntrinsics, newQuickJSWASMModule, Scope, type QuickJSContext, type QuickJSHandle, type QuickJSRuntime } from "quickjs-emscripten";
 import type { Controller } from "../sim/match.ts";
 import { TABLE_FOR_BOTS, type Observation } from "../sim/observe.ts";
@@ -132,5 +131,3 @@ export class SandboxedBot implements Controller {
     }
   }
 }
-
-export const readBot = (path: string): Promise<string> => readFile(path, "utf8");

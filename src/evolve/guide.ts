@@ -1,9 +1,15 @@
 import { HOLD_SECONDS, STUCK_SECONDS } from "../sim/match.ts";
 import { TABLE_FOR_BOTS as T } from "../sim/observe.ts";
+import { FOOT_REACH, ROD_HEIGHT } from "../sim/table.ts";
 
 const rods = T.rods
   .map((rod) => `| ${rod.role} | ${rod.x} | ${rod.men.join(", ")} | ±${rod.travel} |`)
   .join("\n");
+
+const height = ROD_HEIGHT * 10;
+const reach = FOOT_REACH * 10;
+// The foot clears the ball once its sole is higher than the ball's top.
+const clears = Math.acos((height - T.ballRadius * 2) / reach);
 
 /** The standing instructions (AGENTS.md) every model gets. Both players get exactly the same text. */
 export const GUIDE = `# Table football bot
@@ -55,9 +61,12 @@ ${rods}
 
 - Along x, from your goal: your goalie, your defence, THEIR attack, your midfield, THEIR midfield, your attack, THEIR defence, THEIR goalie.
 - The figure at offset \`m\` stands at y = rod.y + m. Its foot is ${T.footHalfWidth * 2} wide (y) and ${T.footHalfDepth * 2} deep (x).
-- Rods are 8.5 above the table and feet reach 7.5 below the rod. At angle a, the foot is at x = rod.x + 7.5·sin(a) and its sole is 8.5 − 7.5·cos(a) above the table.
+- Rods are ${height} above the glass and feet reach ${reach} below the rod. At angle a, the foot is at x = rod.x + ${reach}·sin(a) and its sole is ${height} − ${reach}·cos(a) above the glass.
 - \`angle\` 0 hangs straight down. Positive swings the foot towards the opponent's goal. Limits ±${T.maxAngle}.
-- The ball is ${T.ballRadius * 2} high, so it passes under a foot when |angle| is above about 0.85.
+- The ball is ${T.ballRadius * 2} high, so it passes under a foot when |angle| is above about ${clears.toFixed(2)}.
+- It is a glass table: a rolling ball hardly slows down. The side walls have a narrow slope and the corners a wider one that roll a dead ball back into play.
+- The ball is light (17 g) and can jump. A foot that meets it well past vertical (angle above about 0.3) lifts it, and a hard enough chip flies off the table.
+- A rod gives way a little when the ball hits it, so a blocked shot drops almost dead at the foot.
 - \`y\` and \`angle\` are targets. Rods accelerate towards them and slide at up to ${T.maxSlideSpeed} cm/s and turn at up to ${T.maxSpinSpeed} rad/s. \`slideSpeed\` and \`spinSpeed\` (0 to 1) scale those top speeds for gentle play.
 
 ## Playing tips
@@ -70,7 +79,8 @@ ${rods}
 ## Rules
 
 - A match lasts 90 seconds or until someone scores 10. Every match is played on both sides of the table.
-- A line that has the ball within reach must play it. If it keeps the ball for ${HOLD_SECONDS} seconds (goalie and defence count as one line), or the ball stays within 3 cm for ${STUCK_SECONDS} seconds, that team loses it: the ball is served from the centre towards THEIR OWN goal.
+- A line that has the ball within reach must play it. If it keeps the ball for ${HOLD_SECONDS} seconds (goalie and defence count as one line), or the ball stays within 3 cm for ${STUCK_SECONDS} seconds, that team loses it. The team that hits the ball off the table loses it too.
+- Serves come in from the middle of a side wall. After a lost ball, the serve drifts towards the goal of the team that lost it.
 - What counts is average points over many matches: a win is 1, a draw with goals 0.33, and a goalless draw 0 for both. You cannot get anywhere without scoring.
 - A rewritten bot replaces your current champion only if it earns more points.
 `;

@@ -1,26 +1,32 @@
 {
+  "haiku": {
+    "name": "Claude Haiku 5.5",
+    "model": "claude/haiku",
+    "variant": "high"
+  },
+  "sonnet": {
+    "name": "Claude Sonnet 5.5",
+    "model": "claude/sonnet",
+    "variant": "high"
+  },
   "deepseek": {
     "name": "DeepSeek V4.1 Flash",
     "model": "opencode-go/deepseek-v4.1-flash",
-    "freeModel": "opencode/deepseek-v4.1-flash-free",
-    "color": "#4d7cff"
+    "freeModel": "opencode/deepseek-v4.1-flash-free"
   },
   "glm": {
     "name": "GLM-5.3-Flash",
     "model": "opencode-go/glm-5.3-flash",
-    "freeModel": "opencode/glm-5.3-flash-free",
-    "color": "#ff7a3d"
+    "freeModel": "opencode/glm-5.3-flash-free"
   },
   "mimo": {
     "name": "MiMo-V2.6-Flash",
     "model": "opencode-go/mimo-v2.6-flash",
-    "freeModel": "opencode/mimo-v2.6-flash-free",
-    "color": "#2fbf8f"
+    "freeModel": "opencode/mimo-v2.6-flash-free"
   },
   "hy4": {
     "name": "Hy4 flash",
     "model": "opencode-go/hy4-flash",
-    "freeModel": "opencode/hy4-flash-free",
-    "color": "#b06cff"
+    "freeModel": "opencode/hy4-flash-free"
   }
 }

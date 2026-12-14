@@ -1,12 +1,13 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { MatchPool } from "../arena/pool.ts";
-import { readBot } from "../arena/sandbox.ts";
+import { readBot } from "../arena/read-bot.ts";
 import { seriesJobs, summarise, type MatchReport, type SeriesResult } from "../arena/series.ts";
 import { createRng } from "../sim/math.ts";
 import type { Team } from "../sim/table.ts";
+import { Evaluator } from "./evals.ts";
 import { describeUsage, type Langfuse } from "./langfuse.ts";
-import { rewriteBot, totalUsage, type Usage } from "./opencode.ts";
+import { rewriteBot, totalUsage, type Usage } from "./rewrite.ts";
 import { describeMatches } from "./report.ts";
 
 const BOTS = resolve(import.meta.dirname, "../../bots");
@@ -14,10 +15,9 @@ const BOTS = resolve(import.meta.dirname, "../../bots");
 export interface Player {
   id: string;
   name: string;
-  /** OpenCode model, as provider/model. */
+  /** "claude/<model>" for Claude Code, otherwise an OpenCode model as provider/model. */
   model: string;
   variant?: string;
-  color: string;
 }
 
 export interface BotRecord {
@@ -53,11 +53,16 @@ export interface Round {
   /** The official series between champions, from the first player's side. */
   result: SeriesResult;
   scores: [number, number][];
-  replay: string;
+  /** Each seed was played twice with sides swapped, so any of these matches can be replayed. */
+  seeds: number[];
+  /** Index of the match most worth watching. */
+  highlight: number;
 }
 
 export interface LeagueState {
   id: string;
+  /** The version of the physics it is played on. Replays only work on the same one. */
+  table: string;
   startedAt: string;
   players: [Player, Player];
   bots: BotRecord[];
@@ -74,9 +79,13 @@ export interface LeagueOptions {
   judgeSeeds: number;
   /** Seeds in the official series. */
   officialSeeds: number;
+  /** Seeds per pair of bots when rating them all. */
+  evalSeeds: number;
 }
 
-const DEFAULTS: LeagueOptions = { practiceCalls: 6, timeoutMs: 25 * 60_000, stallMs: 6 * 60_000, judgeSeeds: 10, officialSeeds: 15 };
+const DEFAULTS: LeagueOptions = { practiceCalls: 12, timeoutMs: 25 * 60_000, stallMs: 6 * 60_000, judgeSeeds: 12, officialSeeds: 15, evalSeeds: 6 };
+/** Change this whenever the physics or the rules change. */
+const TABLE = "g500-1";
 const EXPLORE_EVERY = 3;
 const MAX_FAULT_SHARE = 0.1;
 
@@ -110,6 +119,7 @@ export class League {
   private readonly dir: string;
   private readonly pool: MatchPool;
   private readonly langfuse: Langfuse | undefined;
+  private readonly evaluator: Evaluator;
 
   private constructor(
     dir: string,
@@ -123,6 +133,7 @@ export class League {
     this.pool = pool;
     this.langfuse = langfuse;
     this.options = { ...DEFAULTS, ...options };
+    this.evaluator = new Evaluator(pool, seedsFor(state.id, "evals", this.options.evalSeeds));
   }
 
   /** Continues the league in this folder, or starts a new one. */
@@ -133,7 +144,7 @@ export class League {
     langfuse?: Langfuse,
     options: Partial<LeagueOptions> = {},
   ): Promise<League> {
-    for (const sub of ["bots", "notes", "reports", "site/replays", "site/bots"]) {
+    for (const sub of ["bots", "notes", "reports"]) {
       await mkdir(join(dir, sub), { recursive: true });
     }
     const saved = await readFile(join(dir, "league.json"), "utf8").catch(() => undefined);
@@ -143,11 +154,13 @@ export class League {
       if (ids(state.players) !== ids(players)) {
         throw new Error(`This league is between ${ids(state.players)}. Pick another name to start a new one.`);
       }
+      if (state.table !== TABLE) throw new Error("This league was played on an older table. Pick another name to start a new one.");
       // The same players may switch models, for example from free to paid.
       return new League(dir, { ...state, players }, pool, langfuse, options);
     }
     const state: LeagueState = {
       id: dir.split("/").at(-1)!,
+      table: TABLE,
       startedAt: new Date().toISOString(),
       players,
       bots: [],
@@ -167,15 +180,11 @@ export class League {
 
   private async save(): Promise<void> {
     await writeFile(join(this.dir, "league.json"), JSON.stringify(this.state, null, 1));
-    // Problems can quote errors from this machine, so they are left out of the public copy.
-    const hide = (key: string, value: unknown) => (key === "problem" ? undefined : value);
-    await writeFile(join(this.dir, "site/league.json"), JSON.stringify(this.state, hide, 1));
   }
 
   private source = (id: string): Promise<string> => readBot(join(this.dir, "bots", `${id}.js`));
   private async saveBot(id: string, source: string): Promise<void> {
     await writeFile(join(this.dir, "bots", `${id}.js`), source);
-    await writeFile(join(this.dir, "site/bots", `${id}.js`), source);
   }
   private champion = (player: string): string => this.state.champions[player]!.at(-1)!;
   private rivalOf = (player: string): Player => this.state.players.find(({ id }) => id !== player)!;
@@ -199,11 +208,29 @@ export class League {
     const round = await this.official(number, judged);
     this.state.rounds.push(round);
     await this.save();
+    await this.rateBots();
     return round;
   }
 
+  /** Plays every bot of the league against every other, rejected ones too. */
+  private async rateBots(): Promise<void> {
+    // Both players start with the same bot, so it is only rated once.
+    const own = this.state.bots.filter(({ round }) => round > 0);
+    const bots = [
+      { id: "starter", source: await readBot(join(BOTS, "rookie.js")) },
+      { id: "regular", source: await readBot(join(BOTS, "regular.js")) },
+      ...(await Promise.all(own.map(async ({ id }) => ({ id, source: await this.source(id) })))),
+    ];
+    const evals = await this.evaluator.rateAll(bots);
+    await writeFile(join(this.dir, "evals.json"), JSON.stringify(evals, null, 1));
+    const best = evals.bots.slice(0, 4).map(({ id, rating }) => `${id} ${rating}`);
+    console.log(`  Ratings: ${best.join(", ")}`);
+  }
+
   private async develop(player: Player, round: number) {
-    const explore = round % EXPLORE_EVERY === 0;
+    const previous = this.state.rounds.at(-1)?.players.find((entry) => entry.player === player.id);
+    const stuck = previous !== undefined && previous.bot === null;
+    const explore = stuck || round % EXPLORE_EVERY === 0;
     const mine = this.state.bots.filter((bot) => bot.player === player.id);
     const champion = mine.find(({ id }) => id === this.champion(player.id))!;
     const others = this.elites(mine).filter(({ id }) => id !== champion.id);
@@ -216,30 +243,33 @@ export class League {
 
     const prompt = [
       `Round ${round}. Read AGENTS.md, notes.md, REPORT.md and bot.js, then improve bot.js.`,
-      explore
+      stuck
+        ? "Last round you handed in no new bot: small changes to this one lead nowhere. Write a new decide() from scratch around a better idea, then practise until it works."
+        : explore
         ? "This is an EXPLORATION round: try a clearly different idea or style of play rather than tuning numbers. It is fine if it might fail."
         : "Find the biggest weakness the report shows and fix it. Prefer one or two well-reasoned changes over many small ones.",
       ...(inspiration ? [`inspiration.js is another of your bots (${inspiration.style}). Borrow from it if it helps.`] : []),
-      "Use the practice tool to check that the change helps, and undo what does not.",
+      `Use the practice tool after every change: keep what earns more points and undo what does not. You have ${this.options.practiceCalls} practice calls, so do not stop after a few failures. Change one thing at a time, and when an idea fails, work out why from the report before the next one.`,
+      "Always hand in your best NEW version in bot.js, even if practice says it is a little worse than the old one. It is tested against your champion afterwards and only replaces it if it is better, so a failed rewrite costs you nothing. Handing back the old code wastes the round.",
       "Before you finish, update notes.md with what you learned this round.",
     ].join("\n");
 
     const rewrite = await rewriteBot({
       model: player.model,
       ...(player.variant && { variant: player.variant }),
-      home: join(this.dir, "opencode", player.id),
+      home: join(this.dir, "agents", player.id),
       prompt,
       bot: await this.source(parent.id),
-      notes: await this.read(`notes/${player.id}.md`, "# Notes\n\nNothing yet.\n"),
+      notes: await this.read(`notes/${player.id}-${round - 1}.md`, "# Notes\n\nNothing yet.\n"),
       report: await this.read(`reports/${player.id}.md`, "No matches yet. Your bot.js is the standard starting bot.\n"),
       ...(inspiration && { inspiration: await this.source(inspiration.id) }),
       partners: { "my-champion": await this.source(champion.id), regular: await readBot(join(BOTS, "regular.js")) },
       practiceCalls: this.options.practiceCalls,
-      practiceSeeds: seedsFor(this.state.id, `${round}/practice`, 10),
+      practiceSeeds: seedsFor(this.state.id, `${round}/practice`, 12),
       timeoutMs: this.options.timeoutMs,
       stallMs: this.options.stallMs,
     });
-    await writeFile(join(this.dir, "notes", `${player.id}.md`), rewrite.notes);
+    await writeFile(join(this.dir, "notes", `${player.id}-${round}.md`), rewrite.notes);
     console.log(`  ${player.name} wrote for ${Math.round((rewrite.end - rewrite.start) / 1000)} s: ${describeUsage(rewrite)}`);
     if (rewrite.error) console.log(`  ${player.name}: ${rewrite.error}`);
     const trace = await this.langfuse?.traceRewrite(rewrite, {
@@ -330,7 +360,8 @@ export class League {
   private async official(number: number, judged: PlayerRound[]): Promise<Round> {
     const [a, b] = this.state.players;
     const bots = [await this.source(this.champion(a.id)), await this.source(this.champion(b.id))] as const;
-    const jobs = seriesJobs(...bots, seedsFor(this.state.id, `${number}/official`, this.options.officialSeeds));
+    const seeds = seedsFor(this.state.id, `${number}/official`, this.options.officialSeeds);
+    const jobs = seriesJobs(...bots, seeds);
     const reports = await this.pool.playAll(jobs);
     const result = summarise(reports);
     console.log(`  Official series: ${a.name} ${result.wins}–${result.losses} ${b.name} (${result.draws} drawn)`);
@@ -343,11 +374,9 @@ export class League {
 
     // Show the closest match, and among those the one with the most goals.
     const excitement = ({ score: [x, y] }: MatchReport) => x + y - 3 * Math.abs(x - y);
-    const best = reports.reduce((top, report, i) => (excitement(report) > excitement(reports[top]!) ? i : top), 0);
-    const replay = `round-${String(number).padStart(3, "0")}.json`;
-    await this.saveReplay(replay, number, jobs[best]!, best % 2 === 0 ? [a.id, b.id] : [b.id, a.id]);
+    const highlight = reports.reduce((top, report, i) => (excitement(report) > excitement(reports[top]!) ? i : top), 0);
     const scores = reports.map(({ score: [x, y] }, i): [number, number] => (i % 2 === 0 ? [x, y] : [y, x]));
-    return { number, players: judged, result, scores, replay };
+    return { number, players: judged, result, scores, seeds, highlight };
   }
 
   private writeReport(
@@ -373,30 +402,6 @@ export class League {
       describeMatches(matches, { conceded: 3, scored: 1 }),
       "",
     ].join("\n");
-  }
-
-  private async saveReplay(
-    name: string,
-    round: number,
-    job: { home: string; away: string; seed: number },
-    [home, away]: [string, string],
-  ): Promise<void> {
-    const { frames, events, score, seconds, stats } = await this.pool.play({ ...job, record: true });
-    const replay = {
-      league: this.state.id,
-      round,
-      home: { player: home, bot: this.champion(home) },
-      away: { player: away, bot: this.champion(away) },
-      seed: job.seed,
-      score,
-      seconds,
-      stats,
-      events: events.map((event) => (event.type === "goal" ? { ...event, trace: undefined } : event)),
-      hz: frames!.hz,
-      stride: frames!.stride,
-      frames: Buffer.from(frames!.data.buffer, frames!.data.byteOffset, frames!.data.byteLength).toString("base64"),
-    };
-    await writeFile(join(this.dir, "site/replays", name), JSON.stringify(replay));
   }
 }
 
