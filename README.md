@@ -22,6 +22,29 @@ pnpm test
 pnpm series bots/regular.js bots/rookie.js 25   # 25 seeds, both sides = 50 matches
 ```
 
+## Run a league
+
+Two models play each round. Both rewrite their bots at the same time, then each new bot is tested against past champions of both sides. It replaces its model's champion only if it does better. The two champions then play 30 matches.
+
+```sh
+pnpm league my-league --free --rounds 3        # free models, no account needed
+pnpm league my-league --rounds 10              # paid models, see below
+pnpm league other --players deepseek,mimo      # choose from players.json
+pnpm web my-league                             # watch the replays
+```
+
+Run the same command again to play more rounds. Everything is saved in `runs/`.
+
+Models work through [OpenCode](https://opencode.ai), which is installed with the project. For the paid models, get an [OpenCode Go](https://opencode.ai/docs/go/) key and copy `.env.example` to `.env`. DeepSeek also needs "Global" allowed under Settings, Privacy, Regions.
+
+Each model works in an isolated folder. It can read that folder, edit its bot and its notes, and play practice matches. It has no shell, no web access, and cannot see its rival's code.
+
+Every third round is for exploration: the model starts from one of its more unusual bots and tries a different idea.
+
+### Tracing
+
+Set the three `LANGFUSE_` variables in `.env` to record every rewrite in [Langfuse](https://langfuse.com): each model request, tool call, token count and cost, with the new bot's test results as scores. The league carries on if Langfuse is down.
+
 ## Writing a bot
 
 ```js

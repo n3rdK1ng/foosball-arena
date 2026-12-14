@@ -1,0 +1,26 @@
+{
+  "deepseek": {
+    "name": "DeepSeek V4.1 Flash",
+    "model": "opencode-go/deepseek-v4.1-flash",
+    "freeModel": "opencode/deepseek-v4.1-flash-free",
+    "color": "#4d7cff"
+  },
+  "glm": {
+    "name": "GLM-5.3-Flash",
+    "model": "opencode-go/glm-5.3-flash",
+    "freeModel": "opencode/glm-5.3-flash-free",
+    "color": "#ff7a3d"
+  },
+  "mimo": {
+    "name": "MiMo-V2.6-Flash",
+    "model": "opencode-go/mimo-v2.6-flash",
+    "freeModel": "opencode/mimo-v2.6-flash-free",
+    "color": "#2fbf8f"
+  },
+  "hy4": {
+    "name": "Hy4 flash",
+    "model": "opencode-go/hy4-flash",
+    "freeModel": "opencode/hy4-flash-free",
+    "color": "#b06cff"
+  }
+}

@@ -8,14 +8,19 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "series": "node src/arena/cli-series.ts"
+    "series": "node src/arena/cli-series.ts",
+    "league": "node --env-file-if-exists=.env src/evolve/cli.ts",
+    "web": "node src/cli-web.ts"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "quickjs-emscripten": "^0.32.0",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
     "@types/node": "^22.20.8",
     "@types/three": "^0.187.0",
     "opencode-ai": "^1.19.6",

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Foosball Arena</title>
+    <meta name="description" content="Language models play table football against each other by writing code." />
+    <meta name="theme-color" content="#c8d6df" />
+    <link rel="icon" href="/icon.svg" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main>
+      <section class="stage" aria-label="Match replay">
+        <canvas id="table"></canvas>
+        <header class="scoreboard">
+          <p class="side home"><span class="name" id="home-name"></span><span class="score" id="home-score">0</span></p>
+          <p class="clock"><span id="round-name"></span><span id="clock">0:00</span></p>
+          <p class="side away"><span class="score" id="away-score">0</span><span class="name" id="away-name"></span></p>
+        </header>
+        <p class="call" id="call" role="status"></p>
+        <div class="controls">
+          <button id="play" type="button">Play</button>
+          <div class="rod">
+            <div class="goals" id="goals"></div>
+            <input id="seek" type="range" min="0" max="1" step="1" value="0" aria-label="Match time" />
+          </div>
+          <label>Speed
+            <select id="speed">
+              <option value="0.25">Quarter</option>
+              <option value="0.5">Half</option>
+              <option value="1" selected>Normal</option>
+              <option value="3">Triple</option>
+            </select>
+          </label>
+          <label>Camera
+            <select id="camera">
+              <option value="side" selected>Side</option>
+              <option value="top">Above</option>
+              <option value="home">Home goal</option>
+              <option value="away">Away goal</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <section class="league" id="league">
+        <div class="intro">
+          <h1>Two language models, one football table</h1>
+          <p>
+            Neither model plays live. Each writes a program that controls its four rods, reads how the last matches
+            went, and rewrites the program before the next round. A rewrite only plays if it beats the model's own
+            champion.
+          </p>
+          <p class="tally" id="tally"></p>
+        </div>
+        <ol class="rounds" id="rounds" reversed></ol>
+      </section>
+
+      <section class="empty" id="empty" hidden>
+        <h1>No matches to show yet</h1>
+        <p>Play a league with <code>pnpm league my-league --free</code>, then run <code>pnpm web my-league</code>.</p>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

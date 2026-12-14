@@ -1,0 +1,345 @@
+@import "@fontsource-variable/archivo/wdth.css";
+
+:root {
+  --plaster: #c8d6df;
+  --paper: #eef3f6;
+  --ink: #16202e;
+  --soft: #4a5a6b;
+  --chrome: linear-gradient(#f7fafc, #a9b6c1 38%, #6f7d8a 62%, #c5cfd7);
+  --home: #4d7cff;
+  --away: #ff7a3d;
+  --draw: #f8fafb;
+  color: var(--ink);
+  background: var(--plaster);
+  font: 400 1rem/1.5 "Archivo Variable", system-ui, sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+body,
+p,
+h1,
+h2,
+ol {
+  margin: 0;
+  padding: 0;
+}
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* The table fills the first screen. */
+.stage {
+  position: relative;
+  height: 100svh;
+  min-height: 30rem;
+  overflow: hidden;
+}
+.stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y;
+}
+.scoreboard {
+  position: absolute;
+  inset: clamp(0.75rem, 2.5vw, 1.75rem) clamp(1rem, 3vw, 2.5rem) auto;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 1.25rem;
+  pointer-events: none;
+}
+.side {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.home {
+  justify-content: flex-end;
+}
+.name {
+  font-size: clamp(0.95rem, 1.9vw, 1.5rem);
+  font-weight: 600;
+  line-height: 1.15;
+}
+.home .name {
+  text-align: right;
+}
+.score {
+  min-width: 1.5em;
+  padding: 0.12em 0.25em 0.08em;
+  border-radius: 0.14em;
+  color: #fff;
+  background: var(--side);
+  font-size: clamp(2rem, 5vw, 3.75rem);
+  font-weight: 850;
+  font-stretch: 125%;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: center;
+}
+.side.home {
+  --side: var(--left);
+}
+.side.away {
+  --side: var(--right);
+}
+.clock {
+  display: grid;
+  min-width: 4.5rem;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  text-align: center;
+}
+.call {
+  position: absolute;
+  inset: auto 1rem 6.25rem;
+  width: fit-content;
+  margin-inline: auto;
+  padding: 0.35em 0.7em 0.3em;
+  border-radius: 0.3em;
+  color: #fff;
+  background: var(--side);
+  font-size: clamp(1.15rem, 2.6vw, 1.9rem);
+  font-weight: 800;
+  font-stretch: 112%;
+  line-height: 1.15;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+}
+.call.show {
+  opacity: 1;
+}
+
+/* The playback bar is a rod: chrome, with a rubber grip to slide. */
+.controls {
+  position: absolute;
+  inset: auto clamp(1rem, 3vw, 2.5rem) clamp(0.9rem, 2.5vw, 1.6rem);
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+.controls label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+}
+button,
+select {
+  padding: 0.5rem 0.8rem;
+  border: 0;
+  border-radius: 0.4rem;
+  color: var(--ink);
+  background: var(--paper);
+  font: inherit;
+  cursor: pointer;
+}
+#play {
+  min-width: 5.25rem;
+  color: #fff;
+  background: var(--ink);
+  font-weight: 600;
+}
+.rod {
+  position: relative;
+  flex: 1;
+  height: 2.75rem;
+}
+.rod::before {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 0.25rem) 0 auto;
+  height: 0.5rem;
+  border-radius: 0.25rem;
+  background: var(--chrome);
+}
+.rod input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+}
+.rod input::-webkit-slider-thumb {
+  appearance: none;
+  width: 3rem;
+  height: 1.25rem;
+  border-radius: 0.4rem;
+  background: repeating-linear-gradient(90deg, #16202e 0 5px, #2f3d4f 5px 7px);
+}
+.rod input::-moz-range-thumb {
+  width: 3rem;
+  height: 1.25rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: repeating-linear-gradient(90deg, #16202e 0 5px, #2f3d4f 5px 7px);
+}
+/* Line the marks up with the centre of the grip, which stops half its width from each end. */
+.goals {
+  position: absolute;
+  inset: 0 1.5rem;
+}
+.goals i {
+  position: absolute;
+  top: calc(50% - 0.6rem);
+  width: 0.7rem;
+  height: 1.2rem;
+  margin-left: -0.35rem;
+  border-radius: 0.3rem;
+  background: var(--side);
+}
+
+.league {
+  display: grid;
+  grid-template-columns: minmax(16rem, 24rem) minmax(0, 1fr);
+  gap: clamp(2rem, 6vw, 5rem);
+  padding: clamp(3rem, 8vw, 6rem) clamp(1rem, 5vw, 5rem);
+  background: var(--paper);
+}
+.intro {
+  position: sticky;
+  top: 3rem;
+  align-self: start;
+}
+h1 {
+  margin-bottom: 1.1rem;
+  font-size: clamp(1.9rem, 3.4vw, 2.75rem);
+  font-weight: 800;
+  font-stretch: 112%;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.tally {
+  margin-top: 1.5rem;
+  font-weight: 600;
+}
+.rounds {
+  list-style: none;
+}
+.round {
+  padding-bottom: 2.25rem;
+}
+.round + .round {
+  padding-top: 2.25rem;
+  border-top: 1px solid #cdd8df;
+}
+.round header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.round h2 {
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+.round.playing button {
+  color: #fff;
+  background: var(--ink);
+}
+.round button {
+  background: var(--plaster);
+}
+
+/* One bead per match, pushed towards the winner like the scorers on a real table. */
+.beads {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  height: 1.9rem;
+  margin: 0.9rem 0;
+}
+.beads::before {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 0.14rem) 0 auto;
+  height: 0.28rem;
+  border-radius: 0.14rem;
+  background: var(--chrome);
+}
+.beads span {
+  position: relative;
+  display: flex;
+  gap: 1px;
+}
+.beads i {
+  width: clamp(0.42rem, 1.15vw, 0.95rem);
+  border-radius: 0.32rem;
+  background: var(--side);
+  box-shadow: inset 0 -0.35rem 0.3rem rgb(0 0 0 / 0.18), inset 0 0.25rem 0.2rem rgb(255 255 255 / 0.35);
+}
+.notes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+  color: var(--soft);
+  font-size: 0.92rem;
+}
+.notes strong {
+  display: block;
+  color: var(--ink);
+}
+.notes a {
+  color: inherit;
+}
+.empty {
+  display: grid;
+  place-content: center;
+  min-height: 100svh;
+  padding: 2rem;
+}
+[hidden] {
+  display: none !important;
+}
+
+@media (max-width: 52rem) {
+  .stage {
+    height: 38rem;
+    max-height: 100svh;
+  }
+  .league {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .intro {
+    position: static;
+  }
+  .scoreboard {
+    gap: 0.6rem;
+  }
+  .side {
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+  .side.away {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+  }
+  .side.home {
+    align-items: flex-end;
+  }
+  .controls {
+    flex-wrap: wrap;
+    gap: 0.6rem 1rem;
+  }
+  .rod {
+    order: -1;
+    flex-basis: 100%;
+  }
+  .call {
+    bottom: 10rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .call {
+    transition: opacity 0.25s;
+  }
+}
