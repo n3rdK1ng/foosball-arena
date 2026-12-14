@@ -33,8 +33,8 @@ export type MatchEvent =
   | {
       type: "restart";
       t: number;
-      reason: "stuck" | "held too long" | "ball lost";
-      /** The line that had the ball in reach. It loses the ball. */
+      reason: "stuck" | "held too long" | "off the table";
+      /** The line that had the ball in reach, or hit it off the table. Its team loses the ball. */
       holder: { team: Team; role: Role } | null;
       x: number;
       z: number;
@@ -67,12 +67,16 @@ export interface Frames {
   data: Int16Array;
 }
 export const FRAME_STRIDE = 3 + RODS.length * 2;
+export const encodeFrame = ({ ball, rods }: TableWorld): number[] =>
+  [ball.x, ball.y, ball.z, ...rods.flatMap(({ z, angle }) => [z, angle])].map((v) => Math.round(v * 1000));
 
 export const STUCK_SECONDS = 3;
 const STUCK_DISTANCE = 0.3;
 export const HOLD_SECONDS = 5;
 /** How fast a lost ball is served towards the goal of the team that held it too long. */
-const PENALTY_SPEED = 10;
+const PENALTY_SPEED = 6;
+/** The ball comes in through a hole in the middle of a side wall, as on the real table. */
+const SERVE = { z: FIELD.halfWidth - 0.35, speed: 11 };
 const SHOT_SPEED = 15;
 const TRACE_SECONDS = 1.5;
 /** A shot that goes in off a defender within this time still belongs to the shooter. */
@@ -89,8 +93,29 @@ function holderAt(x: number): number | undefined {
   return RODS.findIndex((rod) => rod.team === team && rod.role === line);
 }
 
-/** Plays one match. Call initPhysics() first. */
+/** A match in progress, one decision at a time. */
+export interface LiveMatch {
+  readonly world: TableWorld;
+  readonly score: readonly [number, number];
+  readonly events: readonly MatchEvent[];
+  readonly finished: boolean;
+  /** Match time in seconds. */
+  readonly time: number;
+  /** Lets both sides decide, then plays 1/60 s. */
+  advance(): void;
+  /** Frees the physics engine and sums the match up. */
+  end(): MatchResult;
+}
+
+/** Plays a whole match. Call initPhysics() first. */
 export function playMatch(controllers: readonly [Controller, Controller], options: MatchOptions): MatchResult {
+  const match = startMatch(controllers, options);
+  while (!match.finished) match.advance();
+  return match.end();
+}
+
+/** Sets up a match that is played step by step. Call initPhysics() first. */
+export function startMatch(controllers: readonly [Controller, Controller], options: MatchOptions): LiveMatch {
   const { seed, seconds = 90, goalLimit = 10, record = false } = options;
   const rng = createRng(seed);
   const world = new TableWorld();
@@ -117,8 +142,9 @@ export function playMatch(controllers: readonly [Controller, Controller], option
     shot = undefined;
   };
   const serve = (against?: Team) => {
+    const side = rng() < 0.5 ? -1 : 1;
     const drift = against === undefined ? (rng() - 0.5) * 4 : against === 0 ? -PENALTY_SPEED : PENALTY_SPEED;
-    world.placeBall(0, (rng() - 0.5) * 4, drift, (rng() - 0.5) * 10);
+    world.placeBall(0, side * SERVE.z, drift, -side * SERVE.speed * (0.7 + 0.6 * rng()));
     lastTouch = undefined;
     pendingShot = undefined;
     const { x, z } = world.ball;
@@ -128,7 +154,7 @@ export function playMatch(controllers: readonly [Controller, Controller], option
   const restart = (reason: Extract<MatchEvent, { type: "restart" }>["reason"]) => {
     const { x, z } = world.ball;
     settleShot("missed");
-    const line = reason === "ball lost" ? undefined : RODS[holderAt(x) ?? -1];
+    const line = reason === "off the table" ? lastTouch : RODS[holderAt(x) ?? -1];
     const holder = line ? { team: line.team, role: line.role } : null;
     events.push({ type: "restart", t: now(), reason, holder, x, z });
     serve(holder?.team);
@@ -194,8 +220,7 @@ export function playMatch(controllers: readonly [Controller, Controller], option
     serve();
   };
 
-  serve();
-  for (; tick < totalTicks && Math.max(...score) < goalLimit; tick++) {
+  const advance = () => {
     const current = snapshot(world);
     history.push(current);
     if (history.length > traceLength) history.shift();
@@ -214,37 +239,50 @@ export function playMatch(controllers: readonly [Controller, Controller], option
         break;
       }
     }
-    if (frames) {
-      const { x, y, z } = world.ball;
-      const frame = [x, y, z, ...world.rods.flatMap((rod) => [rod.z, rod.angle])];
-      frames.set(frame.map((v) => Math.round(v * 1000)), tick * FRAME_STRIDE);
-    }
+    frames?.set(encodeFrame(world), tick * FRAME_STRIDE);
     judgeShot();
     if (lastTouch) stats[lastTouch.team].possession++;
 
-    if (world.ballIsLost()) {
-      restart("ball lost");
-      continue;
-    }
+    checkRestart();
+    tick++;
+  };
+  const checkRestart = () => {
+    if (world.ballIsLost()) return restart("off the table");
     const { x, z } = world.ball;
     if (Math.abs(x - anchor.x) + Math.abs(z - anchor.z) > STUCK_DISTANCE) anchor = { x, z, tick };
     const index = holderAt(x);
     if (index !== holder.index) holder = { index, tick };
     if (tick - anchor.tick > STUCK_SECONDS * CONTROL_HZ) restart("stuck");
     else if (holder.index !== undefined && tick - holder.tick > HOLD_SECONDS * CONTROL_HZ) restart("held too long");
-  }
-  world.free();
+  };
+  const end = (): MatchResult => {
+    world.free();
+    const touched = stats[0].possession + stats[1].possession || 1;
+    for (const team of stats) team.possession = Math.round((team.possession / touched) * 100) / 100;
+    return {
+      seed,
+      score,
+      seconds: tick / CONTROL_HZ,
+      stats,
+      events,
+      ...(frames && {
+        frames: { hz: CONTROL_HZ, stride: FRAME_STRIDE, data: frames.slice(0, tick * FRAME_STRIDE) },
+      }),
+    };
+  };
 
-  const touched = stats[0].possession + stats[1].possession || 1;
-  for (const team of stats) team.possession = Math.round((team.possession / touched) * 100) / 100;
+  serve();
   return {
-    seed,
+    world,
     score,
-    seconds: tick / CONTROL_HZ,
-    stats,
     events,
-    ...(frames && {
-      frames: { hz: CONTROL_HZ, stride: FRAME_STRIDE, data: frames.slice(0, tick * FRAME_STRIDE) },
-    }),
+    advance,
+    end,
+    get finished() {
+      return tick >= totalTicks || Math.max(...score) >= goalLimit;
+    },
+    get time() {
+      return tick / CONTROL_HZ;
+    },
   };
 }

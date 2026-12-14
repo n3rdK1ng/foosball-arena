@@ -23,9 +23,10 @@ test.each([
   [1, -1],
 ] as const)("a ball in the far goal scores for team %i", (team, direction) => {
   const world = new TableWorld();
-  world.placeBall(direction * 5.6, 0, direction * 30, 0);
   // Lift every figure clear so nothing blocks the shot.
-  for (const rod of world.rods) rod.angle = rod.targetAngle = 1.5;
+  for (const rod of world.rods) rod.targetAngle = 1.5;
+  for (let i = 0; i < 100; i++) world.step();
+  world.placeBall(direction * 5.6, 0, direction * 30, 0);
   let scorer: number | undefined;
   for (let i = 0; i < 60 && scorer === undefined; i++) {
     world.step();
@@ -35,13 +36,18 @@ test.each([
   expect(scorer).toBe(team);
 });
 
-test("the ball stays on the table however hard the rods flail", () => {
+test("however hard the rods flail, the ball is always somewhere sensible", () => {
   let n = 0;
   const flail: Controller = {
     decide: () => [0, 1, 2, 3].map((i) => ({ y: 30 * Math.sin(n++ * 0.37 + i), angle: 1.9 * Math.sin(n * 0.21 + i) })),
   };
-  const { events } = playMatch([flail, flail], { seed: 1, seconds: 60, goalLimit: 1000 });
-  expect(events.filter((e) => e.type === "restart" && e.reason === "ball lost")).toEqual([]);
+  const { frames } = playMatch([flail, flail], { seed: 1, seconds: 60, goalLimit: 1000, record: true });
+  const { data, stride } = frames!;
+  for (let i = 0; i < data.length; i += stride) {
+    expect(Math.abs(data[i]!)).toBeLessThan(8000);
+    expect(data[i + 1]).toBeGreaterThan(0);
+    expect(Math.abs(data[i + 2]!)).toBeLessThan(4000);
+  }
 });
 
 test("both teams see themselves attacking towards +x", () => {
