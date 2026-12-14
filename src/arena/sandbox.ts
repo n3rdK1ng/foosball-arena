@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { DefaultIntrinsics, getQuickJS, type QuickJSContext, type QuickJSHandle, type QuickJSRuntime } from "quickjs-emscripten";
+import { DefaultIntrinsics, newQuickJSWASMModule, Scope, type QuickJSContext, type QuickJSHandle, type QuickJSRuntime } from "quickjs-emscripten";
 import type { Controller } from "../sim/match.ts";
 import { TABLE_FOR_BOTS, type Observation } from "../sim/observe.ts";
 
@@ -24,13 +24,14 @@ globalThis.TABLE = Object.freeze(${JSON.stringify(TABLE_FOR_BOTS)});
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }`;
-// Captures its own references first, so a bot cannot break the bridge by accident.
+// Evaluated before the bot, so the bot cannot swap in its own JSON functions.
 const bridge = `
 (() => {
   const { parse, stringify } = JSON;
-  const bot = decide;
-  if (typeof bot !== "function") throw new TypeError("decide is not a function");
-  return (input) => stringify(bot(parse(input)));
+  return (bot) => {
+    if (typeof bot !== "function") throw new TypeError("decide is not a function");
+    return (input) => stringify(bot(parse(input)));
+  };
 })()`;
 
 export class BotLoadError extends Error {}
@@ -45,7 +46,8 @@ export class SandboxedBot implements Controller {
   private readonly decideHandle: QuickJSHandle;
 
   static async create(source: string, seed: number): Promise<SandboxedBot> {
-    const quickjs = await getQuickJS();
+    // A separate engine per bot: if one corrupts its engine, its opponent is unaffected.
+    const quickjs = await newQuickJSWASMModule();
     return new SandboxedBot(quickjs.newRuntime(), source, seed);
   }
 
@@ -55,38 +57,60 @@ export class SandboxedBot implements Controller {
     runtime.setMaxStackSize(STACK_LIMIT);
     runtime.setInterruptHandler(() => ++this.work > this.budget);
     this.context = runtime.newContext({ intrinsics: { ...DefaultIntrinsics, Date: false } });
-    this.evaluate(prelude(seed), "prelude.js").dispose();
-    this.evaluate(source, "bot.js").dispose();
-    this.decideHandle = this.evaluate(bridge, "bridge.js");
+    try {
+      this.decideHandle = Scope.withScope((scope) => {
+        this.evaluate(prelude(seed), "prelude.js").dispose();
+        const connect = scope.manage(this.evaluate(bridge, "bridge.js"));
+        this.evaluate(source, "bot.js").dispose();
+        const bot = scope.manage(this.evaluate("decide", "bot.js"));
+        const result = this.context.callFunction(connect, this.context.undefined, bot);
+        if (result.error) throw new BotLoadError(this.describe(result.error));
+        return result.value;
+      });
+    } catch (error) {
+      this.release();
+      throw error instanceof BotLoadError ? error : new BotLoadError(String(error));
+    }
     this.budget = DECIDE_BUDGET;
   }
 
   private evaluate(code: string, name: string): QuickJSHandle {
     const result = this.context.evalCode(code, name);
-    if (!result.error) return result.value;
-    const message = this.describe(result.error);
-    this.context.dispose();
-    this.runtime.dispose();
-    throw new BotLoadError(message);
+    if (result.error) throw new BotLoadError(this.describe(result.error));
+    return result.value;
   }
 
+  /** Bots can throw anything, including objects whose fields are not text. */
   private describe(error: QuickJSHandle): string {
-    const value: unknown = error.consume((handle) => this.context.dump(handle));
-    if (typeof value !== "object" || value === null) return String(value);
-    const { name, message, stack } = value as Record<string, unknown>;
-    return `${name}: ${message}\n${stack ?? ""}`.trim().slice(0, 500);
+    let value: unknown;
+    try {
+      value = error.consume((handle) => this.context.dump(handle));
+    } catch {
+      return "unreadable error";
+    }
+    if (typeof value !== "object" || value === null) return String(value).slice(0, 500);
+    const text = (field: string): string => {
+      const part: unknown = (value as Record<string, unknown>)[field];
+      return typeof part === "string" ? part : "";
+    };
+    return `${text("name") || "Error"}: ${text("message")}\n${text("stack")}`.trim().slice(0, 500);
   }
 
   decide(observation: Observation): unknown {
     this.work = 0;
-    const input = this.context.newString(JSON.stringify(observation));
-    const result = this.context.callFunction(this.decideHandle, this.context.undefined, input);
-    input.dispose();
-    if (result.error) return this.fail(this.describe(result.error));
-    const output = result.value.consume((handle) => this.context.dump(handle) as unknown);
-    if (typeof output !== "string") return this.fail("decide() returned nothing");
-    const action: unknown = JSON.parse(output);
-    return Array.isArray(action) ? action : this.fail("decide() must return an array of four rod commands");
+    try {
+      const input = this.context.newString(JSON.stringify(observation));
+      const result = this.context.callFunction(this.decideHandle, this.context.undefined, input);
+      input.dispose();
+      if (result.error) return this.fail(this.describe(result.error));
+      const output = result.value.consume((handle) => this.context.dump(handle) as unknown);
+      if (typeof output !== "string") return this.fail("decide() returned nothing");
+      const action: unknown = JSON.parse(output);
+      return Array.isArray(action) ? action : this.fail("decide() must return an array of four rod commands");
+    } catch (error) {
+      // Whatever a bot manages to break here, it only costs that bot a fault.
+      return this.fail(`unusable reply: ${String(error).slice(0, 200)}`);
+    }
   }
 
   private fail(message: string): undefined {
@@ -96,8 +120,16 @@ export class SandboxedBot implements Controller {
 
   dispose(): void {
     this.decideHandle.dispose();
-    this.context.dispose();
-    this.runtime.dispose();
+    this.release();
+  }
+
+  private release(): void {
+    try {
+      this.context.dispose();
+      this.runtime.dispose();
+    } catch {
+      // The engine aborted, for example after running out of memory. Nothing else uses it.
+    }
   }
 }
 

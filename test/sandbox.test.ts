@@ -67,3 +67,24 @@ test("a crashing bot is charged faults and the match goes on", async () => {
   expect(bot.errors[0]).toContain("oops");
   bot.dispose();
 });
+
+test("a bot cannot replace the JSON functions around it", async () => {
+  const bot = await SandboxedBot.create(
+    "JSON.stringify = () => '{broken'; JSON.parse = () => null; function decide(s) { return [{ y: s.t }]; }",
+    1,
+  );
+  expect(bot.decide(observation)).toEqual([{ y: 0 }]);
+  bot.dispose();
+});
+
+test.each([
+  ["objects with odd fields", "throw { name: { toString: null }, message: Symbol('x'), stack: 5 }"],
+  ["a throwing getter", "throw { get message() { throw 1; } }"],
+  ["null", "throw null"],
+  ["a throwing toJSON", "return [{ toJSON() { throw { name: [] }; } }]"],
+])("a bot that throws %s only costs itself a fault", async (_, body) => {
+  const { action, errors } = await decideOnce(`function decide() { ${body} }`);
+  expect(action).toBeUndefined();
+  expect(errors).toHaveLength(1);
+  await expect(SandboxedBot.create(`(() => { ${body} })(); const decide = 1;`, 1)).rejects.toThrow(BotLoadError);
+});

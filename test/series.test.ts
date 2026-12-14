@@ -3,7 +3,7 @@ import { MatchPool } from "../src/arena/pool.ts";
 import { readBot } from "../src/arena/sandbox.ts";
 import { seriesJobs, summarise } from "../src/arena/series.ts";
 
-const pool = new MatchPool(2);
+const pool = new MatchPool({ size: 2 });
 afterAll(() => pool.close());
 
 test("a series is scored from the first bot's side", () => {
@@ -31,3 +31,13 @@ test("a bot that will not load rejects its match without breaking the pool", asy
   await expect(pool.play({ home: "nonsense(", away: statue, seed: 1 })).rejects.toThrow();
   await expect(pool.play({ home: statue, away: statue, seed: 1, seconds: 1 })).resolves.toMatchObject({ seconds: 1 });
 });
+
+test("a match that hangs is stopped and the pool keeps working", async () => {
+  const strict = new MatchPool({ size: 1, timeoutMs: 1500 });
+  const statue = await readBot("bots/statue.js");
+  // Each decision stays within its work budget but is slow, so only the clock can stop it.
+  const slow = "const a = new Uint32Array(4e6); function decide() { a.fill(1); a.sort(); return []; }";
+  await expect(strict.play({ home: slow, away: statue, seed: 1 })).rejects.toThrow("match stopped");
+  await expect(strict.play({ home: statue, away: statue, seed: 1, seconds: 1 })).resolves.toBeDefined();
+  await strict.close();
+}, 20_000);
