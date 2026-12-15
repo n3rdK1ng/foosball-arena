@@ -2,23 +2,90 @@
 
 /* The colours of the table: white gloss, silver, grey lines, wenge grips, one orange ball. */
 :root {
+  color-scheme: light dark;
   --studio: #e3e7e9;
-  --gloss: #fbfcfc;
-  --line: #c5cccf;
-  --steel: #99a3a9;
+  --glow: #f4f6f7;
+  --surface: #fbfcfc;
+  --surface-alt: #eef1f2;
+  --raised: #fbfcfc;
+  --field: #e3e7e9;
+  --well: #f1f4f5;
+  --white-team: #fbfcfc;
   --grey-team: #59636a;
+  --line: #c5cccf;
+  --grid: #d8dddf;
+  --steel: #99a3a9;
+  --drawn: #bcc5c9;
   --soft: #4e575d;
   --ink: #1d2326;
   --wenge: #3a2a22;
+  --on-wenge: #fff;
   --ball: #ff6a13;
+  --on-ball: #1d2326;
+  --grip-metal: #c8d0d4;
+  --pressed: #59636a;
+  --on-pressed: #fff;
+  --tip: #1d2326;
+  --on-tip: #fff;
+  --shadow: rgb(29 35 38 / 0.28);
   --chrome: linear-gradient(#fdfefe, #b4bdc2 36%, #7d878d 60%, #d3d9dc);
   --cube-shade: inset 0 -0.3rem 0.35rem rgb(29 35 38 / 0.16), inset 0 0.12rem 0.1rem rgb(255 255 255 / 0.6);
+  /* Share of matches won, one ramp from lost to won. */
+  --share-0: #f6f8f8;
+  --share-1: #dde2e4;
+  --share-2: #c0c8cc;
+  --share-3: #9ba6ac;
+  --share-4: #667178;
+  --share-5: #39434a;
+  --on-share-high: #fff;
+  --added: #d7e8dc;
+  --removed: #f3dfda;
+  --on-removed: #6d4a44;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --gutter: clamp(1rem, 4vw, 4rem);
   color: var(--ink);
   background: var(--studio);
   font: 400 1rem/1.55 "Archivo Variable", system-ui, sans-serif;
   scroll-padding-top: 1.5rem;
+}
+/* At night the white table stands in a dark room under one lamp. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --studio: #121618;
+    --glow: #252c30;
+    --surface: #1a1f22;
+    --surface-alt: #15191c;
+    --raised: #262d31;
+    --field: #313a3f;
+    --well: #101416;
+    --white-team: #eef1f2;
+    --grey-team: #87939a;
+    --line: #353e43;
+    --grid: #283034;
+    --steel: #636e74;
+    --drawn: #4b555a;
+    --soft: #a4aeb3;
+    --ink: #e8ecee;
+    --wenge: #7d5a49;
+    --pressed: #c9d0d4;
+    --on-pressed: #121618;
+    --tip: #e8ecee;
+    --on-tip: #121618;
+    --shadow: rgb(0 0 0 / 0.55);
+    --grip-metal: #9ba4a9;
+    --chrome: linear-gradient(#d6dde0, #8d979c 36%, #535c61 60%, #9fa9ae);
+    --cube-shade: inset 0 -0.3rem 0.35rem rgb(0 0 0 / 0.3), inset 0 0.12rem 0.1rem rgb(255 255 255 / 0.18);
+    --share-0: #1e2427;
+    --share-1: #2c3438;
+    --share-2: #414b50;
+    --share-3: #5f6b72;
+    --share-4: #9aa5ab;
+    --share-5: #d7dde0;
+    --on-share-high: #121618;
+    --added: #1d3526;
+    --removed: #3b2422;
+    --on-removed: #e6bcb3;
+  }
 }
 * {
   box-sizing: border-box;
@@ -89,7 +156,7 @@ select {
   border: 0;
   border-radius: 0.45rem;
   color: var(--ink);
-  background: var(--gloss);
+  background: var(--raised);
   font: inherit;
   font-weight: 550;
   cursor: pointer;
@@ -101,7 +168,7 @@ button:active {
   transform: scale(0.97);
 }
 .primary {
-  color: #fff;
+  color: var(--on-wenge);
   background: var(--wenge);
 }
 
@@ -115,7 +182,7 @@ button:active {
   background: var(--grey-team);
 }
 .chip.white {
-  background: var(--gloss);
+  background: var(--white-team);
   box-shadow: inset 0 0 0 0.12em var(--grey-team);
 }
 .chip.small {
@@ -160,7 +227,7 @@ th .chip {
   height: 100svh;
   min-height: 34rem;
   overflow: hidden;
-  background: radial-gradient(ellipse at 50% 45%, #f4f6f7, var(--studio) 72%);
+  background: radial-gradient(ellipse at 50% 45%, var(--glow), var(--studio) 72%);
 }
 .stage canvas {
   position: absolute;
@@ -233,7 +300,7 @@ th .chip {
   margin-inline: auto;
   padding: 0.35em 0.8em;
   border-radius: 0.4em;
-  color: var(--ink);
+  color: var(--on-ball);
   background: var(--ball);
   font-size: clamp(1.1rem, 2.4vw, 1.7rem);
   font-weight: 750;
@@ -267,7 +334,7 @@ th .chip {
 }
 #play {
   min-width: 5rem;
-  color: #fff;
+  color: var(--on-wenge);
   background: var(--wenge);
 }
 #sound {
@@ -313,14 +380,14 @@ th .chip {
   width: 2.6rem;
   height: 1.2rem;
   border-radius: 0.35rem;
-  background: linear-gradient(90deg, #c8d0d4 0 14%, var(--wenge) 14% 86%, #c8d0d4 86%);
+  background: linear-gradient(90deg, var(--grip-metal) 0 14%, var(--wenge) 14% 86%, var(--grip-metal) 86%);
 }
 .rod input::-moz-range-thumb {
   width: 2.6rem;
   height: 1.2rem;
   border: 0;
   border-radius: 0.35rem;
-  background: linear-gradient(90deg, #c8d0d4 0 14%, var(--wenge) 14% 86%, #c8d0d4 86%);
+  background: linear-gradient(90deg, var(--grip-metal) 0 14%, var(--wenge) 14% 86%, var(--grip-metal) 86%);
 }
 /* Line the marks up with the middle of the grip, which stops half its width from each end. */
 .goals {
@@ -350,8 +417,8 @@ th .chip {
   width: min(26rem, calc(100% - 2rem));
   padding: 1.6rem;
   border-radius: 0.8rem;
-  background: var(--gloss);
-  box-shadow: 0 1.5rem 4rem rgb(29 35 38 / 0.28);
+  background: var(--raised);
+  box-shadow: 0 1.5rem 4rem var(--shadow);
   transform: translate(-50%, -50%);
 }
 .setup h2 {
@@ -364,7 +431,7 @@ th .chip {
 }
 .setup select {
   width: 100%;
-  background: var(--studio);
+  background: var(--field);
 }
 .setup p {
   color: var(--soft);
@@ -376,7 +443,7 @@ th .chip {
   gap: 0.6rem;
 }
 .actions button:not(.primary) {
-  background: var(--studio);
+  background: var(--field);
 }
 
 /* The sections below sit on the cabinet's white boards, edged in silver. */
@@ -387,7 +454,7 @@ th .chip {
   align-items: end;
   padding: clamp(3rem, 8vw, 6.5rem) var(--gutter);
   border-top: 0.4rem solid transparent;
-  background: linear-gradient(var(--gloss), var(--gloss)) padding-box, var(--chrome) border-box;
+  background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--chrome) border-box;
 }
 .intro p {
   max-width: 62ch;
@@ -397,11 +464,12 @@ th .chip {
   color: var(--soft);
 }
 .block {
+  --here: var(--surface);
   padding: clamp(3rem, 7vw, 5.5rem) var(--gutter);
-  background: var(--gloss);
+  background: var(--here);
 }
 .block:nth-of-type(odd) {
-  background: #eef1f2;
+  --here: var(--surface-alt);
 }
 .head {
   display: grid;
@@ -455,13 +523,13 @@ th .chip {
   box-shadow: var(--cube-shade);
 }
 .cube.white {
-  background: var(--gloss);
+  background: var(--white-team);
   box-shadow: var(--cube-shade), inset 0 0 0 1px var(--steel);
 }
 .cube.drawn {
   height: 60%;
   align-self: center;
-  background: #bcc5c9;
+  background: var(--drawn);
 }
 /* The closest match carries the ball. */
 .cube.best::after {
@@ -533,7 +601,7 @@ th .chip {
   font-size: 13.5px;
 }
 .grid {
-  stroke: #d8dddf;
+  stroke: var(--grid);
 }
 .tick {
   fill: var(--soft);
@@ -563,16 +631,16 @@ th .chip {
   stroke-width: 4.5;
 }
 .line.core {
-  stroke: var(--gloss);
+  stroke: var(--white-team);
   stroke-width: 2;
 }
 .dot {
   fill: var(--grey-team);
-  stroke: #eef1f2;
+  stroke: var(--here, var(--surface));
   stroke-width: 2;
 }
 .dot.white {
-  fill: var(--gloss);
+  fill: var(--white-team);
   stroke: var(--grey-team);
   stroke-width: 1.8;
 }
@@ -580,7 +648,7 @@ th .chip {
   fill: var(--steel);
 }
 .rejected.white {
-  fill: var(--gloss);
+  fill: var(--white-team);
   stroke: var(--steel);
   stroke-width: 1.5;
 }
@@ -629,24 +697,24 @@ tbody th {
 }
 /* One ramp, from lost to won. */
 .share[data-step="0"] {
-  background: #f6f8f8;
+  background: var(--share-0);
 }
 .share[data-step="1"] {
-  background: #dde2e4;
+  background: var(--share-1);
 }
 .share[data-step="2"] {
-  background: #c0c8cc;
+  background: var(--share-2);
 }
 .share[data-step="3"] {
-  background: #9ba6ac;
+  background: var(--share-3);
 }
 .share[data-step="4"] {
-  color: #fff;
-  background: #667178;
+  color: var(--on-share-high);
+  background: var(--share-4);
 }
 .share[data-step="5"] {
-  color: #fff;
-  background: #39434a;
+  color: var(--on-share-high);
+  background: var(--share-5);
 }
 .self {
   background: linear-gradient(to top right, transparent 48.5%, var(--line) 48.5% 51.5%, transparent 51.5%);
@@ -731,8 +799,8 @@ tbody th {
   text-align: right;
 }
 .shelf button[aria-pressed="true"] {
-  color: #fff;
-  background: var(--grey-team);
+  color: var(--on-pressed);
+  background: var(--pressed);
 }
 .shelf button[aria-pressed="true"] small {
   color: inherit;
@@ -748,7 +816,7 @@ tbody th {
   color: var(--soft);
 }
 .viewer header button {
-  color: #fff;
+  color: var(--on-wenge);
   background: var(--wenge);
 }
 .tabs {
@@ -760,14 +828,14 @@ tbody th {
   background: none;
 }
 .tabs button[aria-pressed="true"] {
-  background: var(--studio);
+  background: var(--field);
 }
 .viewer > :is(pre, .notes) {
   height: 34rem;
   padding: 1.2rem 1.4rem;
   border-radius: 0.5rem;
   overflow: auto;
-  background: #f1f4f5;
+  background: var(--well);
   box-shadow: inset 0 0 0 1px var(--line);
 }
 .notes {
@@ -824,11 +892,11 @@ tbody th {
   min-width: 100%;
 }
 .diff .new {
-  background: #d7e8dc;
+  background: var(--added);
 }
 .diff .gone {
-  color: #6d4a44;
-  background: #f3dfda;
+  color: var(--on-removed);
+  background: var(--removed);
 }
 .diff .skip {
   color: var(--soft);
@@ -842,8 +910,8 @@ tbody th {
   max-width: 20rem;
   padding: 0.5rem 0.75rem;
   border-radius: 0.4rem;
-  color: #fff;
-  background: var(--ink);
+  color: var(--on-tip);
+  background: var(--tip);
   font-size: 0.88rem;
   line-height: 1.45;
   pointer-events: none;
@@ -875,7 +943,7 @@ tbody th {
     transform: translateY(-0.2rem);
   }
   .shelf button:hover:not([aria-pressed="true"]) {
-    background: var(--studio);
+    background: var(--field);
   }
 }
 @media (max-width: 60rem) {
